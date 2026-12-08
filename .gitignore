@@ -1,0 +1,31 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+
+# 测试产物
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# WorkBuddy 本地数据（项目记忆、发布记录）
+.workbuddy/
+.wbapp_*.genie
+
+# 本地需求文档（不公开）
+需求历史对话.md
+
+# 环境变量与本地覆盖
+.env
+.env.*
+!.env.example
+*.local
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
