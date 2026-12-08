@@ -55,13 +55,8 @@ export function CameraRig({ match, mode, observing }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   });
 
-  // 退出观察模式时清除平移，保证回到标准瞄准画面
-  useEffect(() => {
-    if (!observing) {
-      orbit.current.tx = 0;
-      orbit.current.tz = 0;
-    }
-  }, [observing]);
+  // 注意：进入 / 退出观察模式都不改动 orbit（平移、旋转、缩放），
+  // 这样观察完台面返回瞄准时视角与离开前完全一致；需要回到标准画面时用「复位视角」。
 
   useEffect(() => {
     const el = gl.domElement;
@@ -72,6 +67,8 @@ export function CameraRig({ match, mode, observing }: Props) {
     const ndc = new THREE.Vector2();
     const hit = new THREE.Vector3();
     const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    // 画面中心在台面上的偏移（让球桌避开底部控制区），两种模式下保持一致
+    const lookOffset = width * 0.16;
 
     const onDown = (e: PointerEvent): void => {
       if (!canOperate(match)) return;
@@ -146,8 +143,9 @@ export function CameraRig({ match, mode, observing }: Props) {
         raycaster.setFromCamera(ndc, camera);
         if (raycaster.ray.intersectPlane(tablePlane, hit)) {
           const k = newDist / oldDist;
+          // 画面中心是 (tx, tz + lookOffset)，围绕鼠标所指台面点等比缩放
           o.tx = hit.x + (o.tx - hit.x) * k;
-          o.tz = hit.z + (o.tz - hit.z) * k;
+          o.tz = hit.z + (o.tz + lookOffset - hit.z) * k - lookOffset;
           o.tx = Math.max(-halfLength, Math.min(halfLength, o.tx));
           o.tz = Math.max(-halfWidth, Math.min(halfWidth, o.tz));
         }
@@ -169,7 +167,7 @@ export function CameraRig({ match, mode, observing }: Props) {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('contextmenu', onContext);
     };
-  }, [gl, camera, match, observing, mode, halfLength, halfWidth]);
+  }, [gl, camera, match, observing, mode, halfLength, halfWidth, width]);
 
   useFrame(() => {
     const cue = match.cueBall;
@@ -189,7 +187,7 @@ export function CameraRig({ match, mode, observing }: Props) {
         Math.sin(elevation) * distance,
         tz + Math.cos(elevation) * Math.cos(azimuth) * distance,
       );
-      look.set(tx, 0, tz + (observing ? 0 : width * 0.16));
+      look.set(tx, 0, tz + width * 0.16);
     }
 
     if (aiming || !frozen.current.valid) {

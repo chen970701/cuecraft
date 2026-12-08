@@ -1,5 +1,6 @@
 import type { Match } from '@/core/game/match';
 import { liveRefs, useApp } from '@/state/store';
+import { AimReadout } from './AimReadout';
 import { TipPad } from './TipPad';
 
 const fmtDuration = (ms: number): string => {
@@ -15,6 +16,7 @@ export function Hud({ match }: { match: Match }) {
   const tipY = useApp((s) => s.tipY);
   const cameraMode = useApp((s) => s.cameraMode);
   const observing = useApp((s) => s.observing);
+  const aimLocked = useApp((s) => s.aimLocked);
   const aimAssist = useApp((s) => s.aimAssist);
   const message = useApp((s) => s.message);
   const placing = useApp((s) => s.placing);
@@ -23,6 +25,7 @@ export function Hud({ match }: { match: Match }) {
   const setTip = useApp((s) => s.setTip);
   const setCameraMode = useApp((s) => s.setCameraMode);
   const toggleObserving = useApp((s) => s.toggleObserving);
+  const toggleAimLock = useApp((s) => s.toggleAimLock);
   const resetView = useApp((s) => s.resetView);
   const toggleAimAssist = useApp((s) => s.toggleAimAssist);
   const requestShot = useApp((s) => s.requestShot);
@@ -100,7 +103,13 @@ export function Hud({ match }: { match: Match }) {
       <div className="flex flex-col items-center gap-3">
         {observing && (
           <div className="pointer-events-auto rounded-full bg-sky-600/90 px-4 py-1.5 text-xs text-white">
-            观察模式：左键拖动平移 · 右键拖动旋转 · 滚轮缩放 · 按 V 返回瞄准
+            观察模式：左键拖动平移 · 右键拖动旋转 · 滚轮缩放 · 按 V 返回瞄准（视角保持不变）
+          </div>
+        )}
+
+        {aimLocked && !observing && !placing && (
+          <div className="pointer-events-auto rounded-full bg-amber-600/90 px-4 py-1.5 text-xs text-white">
+            瞄准已锁定：鼠标不再改变方向 · ← → 微调（Shift 加大步长）· 点击台面或按 L 解锁
           </div>
         )}
 
@@ -190,16 +199,24 @@ export function Hud({ match }: { match: Match }) {
             <>
               <div className="text-sky-300">观察模式（鼠标不会改变瞄准方向）</div>
               <div>左键拖动：平移台面 · 右键拖动：旋转</div>
-              <div>滚轮：拉近 / 拉远 · V：返回瞄准</div>
+              <div>滚轮：拉近 / 拉远 · V：返回瞄准（视角保持）</div>
+            </>
+          ) : aimLocked ? (
+            <>
+              <div className="text-amber-300">瞄准已锁定（鼠标不会改变方向）</div>
+              <div>← → 键：微调方向（Shift 加大步长）</div>
+              <div>点击台面 / L：解锁 · 空格：击球 · V：观察台面</div>
             </>
           ) : (
             <>
               <div>鼠标移动：瞄准方向（360°）</div>
-              <div>右键拖动：旋转视角 · 滚轮：缩放</div>
-              <div>← → 键：微调方向 · 空格：击球 · V：观察台面</div>
+              <div>点击台面 / L：锁定瞄准，之后用 ← → 微调</div>
+              <div>右键拖动：旋转视角 · 滚轮：缩放 · V：观察台面</div>
             </>
           )}
-          <div className="mt-1 text-neutral-500">已用时 {fmtDuration(elapsed)}</div>
+          <div className="mt-1 text-neutral-500">
+            方向 <AimReadout />° · 已用时 {fmtDuration(elapsed)}
+          </div>
         </div>
 
         <div className="pointer-events-auto flex items-end gap-4 rounded-xl bg-neutral-900/85 p-4 backdrop-blur">
@@ -258,6 +275,18 @@ export function Hud({ match }: { match: Match }) {
                 视角：{cameraMode === 'overview' ? '俯视' : '第一人称'}
               </button>
             </div>
+
+            <button
+              onClick={toggleAimLock}
+              disabled={match.phase !== 'aiming' || observing || placing}
+              className={`rounded px-2.5 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${
+                aimLocked
+                  ? 'bg-amber-600 text-white hover:bg-amber-500'
+                  : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700'
+              }`}
+            >
+              {aimLocked ? '已锁定瞄准 (L)' : '锁定瞄准 (L)'}
+            </button>
 
             <div className="flex gap-2">
               <button

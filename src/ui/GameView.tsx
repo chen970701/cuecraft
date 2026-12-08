@@ -8,6 +8,7 @@ export function GameView() {
   const match = useApp((s) => s.match);
   const requestShot = useApp((s) => s.requestShot);
   const toggleObserving = useApp((s) => s.toggleObserving);
+  const toggleAimLock = useApp((s) => s.toggleAimLock);
   const resetView = useApp((s) => s.resetView);
 
   useEffect(() => {
@@ -17,12 +18,18 @@ export function GameView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!match) return;
-      if (e.key === 'ArrowLeft') liveRefs.aimAngle += 0.002;
-      else if (e.key === 'ArrowRight') liveRefs.aimAngle -= 0.002;
-      else if (e.key === 'v' || e.key === 'V') {
-        if (match.phase === 'aiming' && !liveRefs.strike) toggleObserving();
+      const canAim = match.phase === 'aiming' && !liveRefs.strike;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        // 方向键微调：默认 0.002 rad（约 0.11°），按住 Shift 加大步长
+        if (!canAim) return;
+        const step = e.shiftKey ? 0.02 : 0.002;
+        liveRefs.aimAngle += e.key === 'ArrowLeft' ? step : -step;
+      } else if (e.key === 'v' || e.key === 'V') {
+        if (canAim) toggleObserving();
+      } else if (e.key === 'l' || e.key === 'L') {
+        if (canAim) toggleAimLock();
       } else if (e.key === 'r' || e.key === 'R') {
-        if (match.phase === 'aiming' && !liveRefs.strike) resetView();
+        if (canAim) resetView();
       } else if (e.code === 'Space') {
         e.preventDefault();
         requestShot();
@@ -30,7 +37,7 @@ export function GameView() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [match, requestShot, toggleObserving, resetView]);
+  }, [match, requestShot, toggleObserving, toggleAimLock, resetView]);
 
   if (!match) return null;
 

@@ -85,6 +85,10 @@ export interface AppState {
   cameraMode: CameraMode;
   /** 自由观察模式：左键拖动平移、右键拖动旋转、滚轮缩放，鼠标移动不再改变瞄准角 */
   observing: boolean;
+  /** 进入观察模式前的视角，返回瞄准时恢复，避免视角跳变 */
+  cameraModeBeforeObserve: CameraMode;
+  /** 瞄准锁定：锁定后鼠标移动不再改变瞄准方向，改用方向键微调 */
+  aimLocked: boolean;
   aimAssist: boolean;
   message: string;
   decision: PendingDecision | null;
@@ -109,6 +113,7 @@ export interface AppState {
   setTip: (x: number, y: number) => void;
   setCameraMode: (m: CameraMode) => void;
   toggleObserving: () => void;
+  toggleAimLock: () => void;
   resetView: () => void;
   toggleAimAssist: () => void;
   setScreen: (s: Screen) => void;
@@ -131,6 +136,8 @@ export const useApp = create<AppState>((set, get) => ({
   tipY: 0,
   cameraMode: 'overview',
   observing: false,
+  cameraModeBeforeObserve: 'overview',
+  aimLocked: false,
   aimAssist: initial.aimAssist,
   message: '',
   decision: null,
@@ -156,6 +163,8 @@ export const useApp = create<AppState>((set, get) => ({
       tipY: 0,
       cameraMode: 'overview',
       observing: false,
+      cameraModeBeforeObserve: 'overview',
+      aimLocked: false,
       message: match.objective(),
       decision: null,
       placing: match.ballInHand !== 'none',
@@ -195,7 +204,8 @@ export const useApp = create<AppState>((set, get) => ({
       applied: false,
       intent,
     };
-    set({ revision: get().revision + 1 });
+    // 出杆后解除瞄准锁定，下一杆重新用鼠标瞄准
+    set({ revision: get().revision + 1, aimLocked: false });
   },
 
   tick: (dt) => {
@@ -326,9 +336,19 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setCameraMode: (m) => set({ cameraMode: m, observing: m === 'firstPerson' ? false : get().observing }),
   toggleObserving: () => {
-    const next = !get().observing;
-    // 观察模式只在俯视视角下有意义
-    set({ observing: next, cameraMode: next ? 'overview' : get().cameraMode });
+    const { observing, cameraMode } = get();
+    if (!observing) {
+      // 观察只在俯视视角下有意义；记住原视角，返回时恢复，避免视角跳变
+      set({ observing: true, cameraModeBeforeObserve: cameraMode, cameraMode: 'overview' });
+    } else {
+      set({ observing: false, cameraMode: get().cameraModeBeforeObserve });
+    }
+  },
+  toggleAimLock: () => {
+    const { match, aimLocked, observing, placing } = get();
+    // 摆放自由球时点击台面用于放球，不做锁定
+    if (!match || match.phase !== 'aiming' || liveRefs.strike || observing || placing) return;
+    set({ aimLocked: !aimLocked, revision: get().revision + 1 });
   },
   resetView: () => {
     liveRefs.viewReset++;

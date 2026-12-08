@@ -50,7 +50,7 @@ function Lights({ length, width }: { length: number; width: number }) {
   );
 }
 
-/** 台面平面上的指针事件：移动鼠标瞄准，放置自由球时点击摆放母球 */
+/** 台面平面上的指针事件：移动鼠标瞄准，锁定后改用方向键微调；放置自由球时点击摆放母球 */
 function PointerPlane({
   match,
   placing,
@@ -61,6 +61,7 @@ function PointerPlane({
   observing: boolean;
 }) {
   const placeCueBall = useApp((s) => s.placeCueBall);
+  const toggleAimLock = useApp((s) => s.toggleAimLock);
 
   const toPhysics = (e: { point: { x: number; z: number } }) =>
     fromThree(e.point.x, e.point.z);
@@ -77,6 +78,8 @@ function PointerPlane({
           if (match.canPlaceCueBall(p.x, p.y)) match.sim.placeBall(0, p.x, p.y);
           return;
         }
+        // 瞄准已锁定：鼠标移动不再改变方向，避免微调时被鼠标带偏
+        if (useApp.getState().aimLocked) return;
         const cue = match.cueBall;
         if (cue.pocketed || cue.out) return;
         const dx = p.x - cue.x;
@@ -85,9 +88,14 @@ function PointerPlane({
         liveRefs.aimAngle = Math.atan2(dy, dx);
       }}
       onClick={(e) => {
-        if (!placing || observing) return;
-        const p = toPhysics(e);
-        placeCueBall(p.x, p.y);
+        if (observing) return;
+        if (placing) {
+          const p = toPhysics(e);
+          placeCueBall(p.x, p.y);
+          return;
+        }
+        // 瞄准阶段点击台面 = 锁定 / 解锁瞄准方向
+        toggleAimLock();
       }}
     >
       <planeGeometry args={[12, 12]} />
