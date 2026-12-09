@@ -19,17 +19,20 @@ export function GameView() {
     const onKey = (e: KeyboardEvent) => {
       if (!match) return;
       const canAim = match.phase === 'aiming' && !liveRefs.strike;
+      // 视角操作：瞄准阶段与球滚动期间（观察模式）都可用
+      const canView =
+        (match.phase === 'aiming' || match.phase === 'simulating') && !liveRefs.strike;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         // 方向键微调：默认 0.002 rad（约 0.11°），按住 Shift 加大步长
         if (!canAim) return;
         const step = e.shiftKey ? 0.02 : 0.002;
         liveRefs.aimAngle += e.key === 'ArrowLeft' ? step : -step;
       } else if (e.key === 'v' || e.key === 'V') {
-        if (canAim) toggleObserving();
+        if (canView) toggleObserving();
       } else if (e.key === 'l' || e.key === 'L') {
         if (canAim) toggleAimLock();
       } else if (e.key === 'r' || e.key === 'R') {
-        if (canAim) resetView();
+        if (canView) resetView();
       } else if (e.code === 'Space') {
         e.preventDefault();
         requestShot();

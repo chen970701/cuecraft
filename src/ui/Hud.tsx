@@ -18,6 +18,7 @@ export function Hud({ match }: { match: Match }) {
   const observing = useApp((s) => s.observing);
   const aimLocked = useApp((s) => s.aimLocked);
   const aimAssist = useApp((s) => s.aimAssist);
+  const aimGuide = useApp((s) => s.aimGuide);
   const message = useApp((s) => s.message);
   const placing = useApp((s) => s.placing);
   const decision = useApp((s) => s.decision);
@@ -28,6 +29,7 @@ export function Hud({ match }: { match: Match }) {
   const toggleAimLock = useApp((s) => s.toggleAimLock);
   const resetView = useApp((s) => s.resetView);
   const toggleAimAssist = useApp((s) => s.toggleAimAssist);
+  const toggleAimGuide = useApp((s) => s.toggleAimGuide);
   const requestShot = useApp((s) => s.requestShot);
   const resolveDecision = useApp((s) => s.resolveDecision);
   const declarePushOut = useApp((s) => s.declarePushOut);
@@ -50,8 +52,9 @@ export function Hud({ match }: { match: Match }) {
 
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 text-sm">
-      {/* 顶部信息栏 */}
-      <div className="flex items-start justify-between gap-4">
+      {/* 顶部：信息栏 + 提示与玩家决策（都放在上方，避免遮挡台面） */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-start justify-between gap-4">
         <div className="pointer-events-auto rounded-lg bg-neutral-900/80 px-4 py-2 backdrop-blur">
           <div className="text-xs text-neutral-400">{match.spec.label} · {match.config.mode === 'versus' ? '双人对战' : '自由练习'}</div>
           <div className="mt-0.5 text-neutral-100">{objective}</div>
@@ -97,10 +100,10 @@ export function Hud({ match }: { match: Match }) {
             退出
           </button>
         </div>
-      </div>
+        </div>
 
-      {/* 中部：裁判提示与玩家决策 */}
-      <div className="flex flex-col items-center gap-3">
+        {/* 提示与玩家决策 */}
+        <div className="flex flex-col items-center gap-2">
         {observing && (
           <div className="pointer-events-auto rounded-full bg-sky-600/90 px-4 py-1.5 text-xs text-white">
             观察模式：左键拖动平移 · 右键拖动旋转 · 滚轮缩放 · 按 V 返回瞄准（视角保持不变）
@@ -186,10 +189,14 @@ export function Hud({ match }: { match: Match }) {
         )}
 
         {message && (
-          <div className="max-w-2xl rounded-lg bg-neutral-900/85 px-4 py-2 text-center text-neutral-100 backdrop-blur">
+          <div
+            data-testid="hud-message"
+            className="max-w-2xl rounded-lg bg-neutral-900/85 px-4 py-2 text-center text-neutral-100 backdrop-blur"
+          >
             {message}
           </div>
         )}
+        </div>
       </div>
 
       {/* 底部：击球控制 */}
@@ -258,8 +265,11 @@ export function Hud({ match }: { match: Match }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="flex items-center gap-1.5 text-neutral-300">
+            <div className="flex items-center gap-3 text-xs">
+              <label
+                className="flex items-center gap-1.5 text-neutral-300"
+                title="母球沿瞄准方向到第一个障碍的参考线"
+              >
                 <input
                   type="checkbox"
                   checked={aimAssist}
@@ -268,30 +278,44 @@ export function Hud({ match }: { match: Match }) {
                 />
                 瞄准线
               </label>
+              <label
+                className="flex items-center gap-1.5 text-neutral-300"
+                title="接触位置（白环）与目标球被撞后的大致方向（黄线）。纯几何参考，不含旋转与后续碰撞"
+              >
+                <input
+                  type="checkbox"
+                  checked={aimGuide}
+                  onChange={toggleAimGuide}
+                  className="accent-emerald-500"
+                />
+                目标球方向
+              </label>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={toggleAimLock}
+                disabled={match.phase !== 'aiming' || observing || placing}
+                className={`flex-1 rounded px-2.5 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${
+                  aimLocked
+                    ? 'bg-amber-600 text-white hover:bg-amber-500'
+                    : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700'
+                }`}
+              >
+                {aimLocked ? '已锁定瞄准 (L)' : '锁定瞄准 (L)'}
+              </button>
               <button
                 onClick={() => setCameraMode(cameraMode === 'overview' ? 'firstPerson' : 'overview')}
-                className="rounded bg-neutral-800 px-2.5 py-1 text-neutral-200 hover:bg-neutral-700"
+                className="rounded bg-neutral-800 px-2.5 py-1.5 text-xs text-neutral-200 hover:bg-neutral-700"
               >
                 视角：{cameraMode === 'overview' ? '俯视' : '第一人称'}
               </button>
             </div>
 
-            <button
-              onClick={toggleAimLock}
-              disabled={match.phase !== 'aiming' || observing || placing}
-              className={`rounded px-2.5 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${
-                aimLocked
-                  ? 'bg-amber-600 text-white hover:bg-amber-500'
-                  : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700'
-              }`}
-            >
-              {aimLocked ? '已锁定瞄准 (L)' : '锁定瞄准 (L)'}
-            </button>
-
             <div className="flex gap-2">
               <button
                 onClick={toggleObserving}
-                disabled={match.phase !== 'aiming'}
+                disabled={match.phase !== 'aiming' && match.phase !== 'simulating'}
                 className={`flex-1 rounded px-2.5 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 ${
                   observing
                     ? 'bg-sky-600 text-white hover:bg-sky-500'
@@ -302,7 +326,7 @@ export function Hud({ match }: { match: Match }) {
               </button>
               <button
                 onClick={resetView}
-                disabled={match.phase !== 'aiming'}
+                disabled={match.phase !== 'aiming' && match.phase !== 'simulating'}
                 className="rounded bg-neutral-800 px-2.5 py-1.5 text-xs text-neutral-200 hover:bg-neutral-700 disabled:cursor-not-allowed disabled:text-neutral-500"
               >
                 复位视角

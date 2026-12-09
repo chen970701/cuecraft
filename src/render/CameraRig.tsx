@@ -13,8 +13,13 @@ interface Props {
   observing: boolean;
 }
 
-/** 相机可操作的条件：瞄准阶段且没有出杆动画（击球后视角完全固定） */
-const canOperate = (match: Match): boolean => match.phase === 'aiming' && !liveRefs.strike;
+/**
+ * 相机可操作的条件：瞄准阶段或球滚动期间（观察模式），且没有出杆动画。
+ * 出杆动画期间（准备/后拉/前送/击球/跟进）相机保持不动；
+ * 出杆动画结束后自动进入观察模式，球滚动期间可自由平移 / 旋转 / 缩放看球局。
+ */
+const canOperate = (match: Match): boolean =>
+  (match.phase === 'aiming' || match.phase === 'simulating') && !liveRefs.strike;
 
 /**
  * 摄像机：

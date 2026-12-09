@@ -47,6 +47,8 @@ interface Settings {
   volume: number;
   muted: boolean;
   aimAssist: boolean;
+  /** 目标球指向线（新手辅助） */
+  aimGuide: boolean;
 }
 
 function loadSettings(): Settings {
@@ -58,12 +60,13 @@ function loadSettings(): Settings {
         volume: typeof parsed.volume === 'number' ? parsed.volume : 0.7,
         muted: Boolean(parsed.muted),
         aimAssist: parsed.aimAssist !== false,
+        aimGuide: parsed.aimGuide !== false,
       };
     }
   } catch {
     /* 忽略读取失败 */
   }
-  return { volume: 0.7, muted: false, aimAssist: true };
+  return { volume: 0.7, muted: false, aimAssist: true, aimGuide: true };
 }
 
 function persistSettings(s: Settings): void {
@@ -90,6 +93,8 @@ export interface AppState {
   /** 瞄准锁定：锁定后鼠标移动不再改变瞄准方向，改用方向键微调 */
   aimLocked: boolean;
   aimAssist: boolean;
+  /** 目标球指向线：接触位置与目标球大致运动方向（纯几何辅助，不影响物理结果） */
+  aimGuide: boolean;
   message: string;
   decision: PendingDecision | null;
   placing: boolean;
@@ -114,6 +119,7 @@ export interface AppState {
   setCameraMode: (m: CameraMode) => void;
   toggleObserving: () => void;
   toggleAimLock: () => void;
+  toggleAimGuide: () => void;
   resetView: () => void;
   toggleAimAssist: () => void;
   setScreen: (s: Screen) => void;
@@ -139,6 +145,7 @@ export const useApp = create<AppState>((set, get) => ({
   cameraModeBeforeObserve: 'overview',
   aimLocked: false,
   aimAssist: initial.aimAssist,
+  aimGuide: initial.aimGuide,
   message: '',
   decision: null,
   placing: false,
@@ -220,7 +227,19 @@ export const useApp = create<AppState>((set, get) => ({
         const impact = match.shoot(anim.intent);
         sound.cueHit(impact.tipSpeed);
       }
-      if (anim.t >= anim.total) liveRefs.strike = null;
+      if (anim.t >= anim.total) {
+        liveRefs.strike = null;
+        // 出杆动画结束后自动进入观察模式：球滚动期间可以自由平移 / 旋转 / 缩放看球局，
+        // 球停后按 V（或点「返回瞄准」）回到瞄准。
+        if (match.phase === 'simulating' && !get().observing) {
+          set({
+            observing: true,
+            cameraModeBeforeObserve: get().cameraMode,
+            cameraMode: 'overview',
+            revision: get().revision + 1,
+          });
+        }
+      }
     }
 
     if (match.phase === 'simulating') {
@@ -357,18 +376,43 @@ export const useApp = create<AppState>((set, get) => ({
   toggleAimAssist: () => {
     const next = !get().aimAssist;
     set({ aimAssist: next });
-    persistSettings({ volume: get().volume, muted: get().muted, aimAssist: next });
+    persistSettings({
+      volume: get().volume,
+      muted: get().muted,
+      aimAssist: next,
+      aimGuide: get().aimGuide,
+    });
+  },
+  toggleAimGuide: () => {
+    const next = !get().aimGuide;
+    set({ aimGuide: next });
+    persistSettings({
+      volume: get().volume,
+      muted: get().muted,
+      aimAssist: get().aimAssist,
+      aimGuide: next,
+    });
   },
   setScreen: (s) => set({ screen: s }),
   setVolume: (v) => {
     sound.setVolume(v);
     set({ volume: v });
-    persistSettings({ volume: v, muted: get().muted, aimAssist: get().aimAssist });
+    persistSettings({
+      volume: v,
+      muted: get().muted,
+      aimAssist: get().aimAssist,
+      aimGuide: get().aimGuide,
+    });
   },
   setMuted: (m) => {
     sound.setMuted(m);
     set({ muted: m });
-    persistSettings({ volume: get().volume, muted: m, aimAssist: get().aimAssist });
+    persistSettings({
+      volume: get().volume,
+      muted: m,
+      aimAssist: get().aimAssist,
+      aimGuide: get().aimGuide,
+    });
   },
   loadHistory: async () => {
     const records = await listMatches();

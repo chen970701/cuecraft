@@ -4,9 +4,11 @@ export function SettingsView() {
   const volume = useApp((s) => s.volume);
   const muted = useApp((s) => s.muted);
   const aimAssist = useApp((s) => s.aimAssist);
+  const aimGuide = useApp((s) => s.aimGuide);
   const setVolume = useApp((s) => s.setVolume);
   const setMuted = useApp((s) => s.setMuted);
   const toggleAimAssist = useApp((s) => s.toggleAimAssist);
+  const toggleAimGuide = useApp((s) => s.toggleAimGuide);
   const setScreen = useApp((s) => s.setScreen);
 
   return (
@@ -47,6 +49,16 @@ export function SettingsView() {
               type="checkbox"
               checked={aimAssist}
               onChange={toggleAimAssist}
+              className="h-4 w-4 accent-emerald-500"
+            />
+          </label>
+
+          <label className="flex items-center justify-between text-sm text-neutral-300">
+            <span>默认显示目标球方向（新手辅助）</span>
+            <input
+              type="checkbox"
+              checked={aimGuide}
+              onChange={toggleAimGuide}
               className="h-4 w-4 accent-emerald-500"
             />
           </label>

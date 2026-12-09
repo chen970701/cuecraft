@@ -112,4 +112,36 @@ test.describe('瞄准锁定与视角保持', () => {
 
     expect(errors, `页面错误：${errors.join(' | ')}`).toEqual([]);
   });
+
+  test('提示文字位于屏幕顶部，不遮挡台面；击球后自动进入观察模式', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+
+    await startPractice(page);
+
+    // 裁判 / 目标提示必须在上方区域，不能压在台面中间
+    const tipBox = (await page.getByTestId('hud-message').boundingBox())!;
+    expect(tipBox.y + tipBox.height).toBeLessThan(220);
+
+    // 满力开球，保证球滚动时间足够长
+    await page.getByRole('button', { name: '100', exact: true }).click();
+    const size = page.viewportSize()!;
+    await page.mouse.move(size.width * 0.52, size.height * 0.47, { steps: 4 });
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /击\s*球/ }).click();
+
+    // 出杆动画结束后应自动进入观察模式，且此时球仍在滚动
+    await page.waitForTimeout(1400);
+    await expect(page.getByText(/观察模式：左键拖动平移/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /返回瞄准/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /击\s*球/ })).toBeDisabled();
+
+    // 球滚动期间按 V 可回到瞄准，球停后可以直接击球
+    await page.keyboard.press('v');
+    await expect(page.getByText(/观察模式：左键拖动平移/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /击\s*球/ })).toBeEnabled({ timeout: 60000 });
+
+    expect(errors, `页面错误：${errors.join(' | ')}`).toEqual([]);
+  });
 });

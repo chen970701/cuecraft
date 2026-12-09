@@ -116,6 +116,7 @@ export function Scene({ match }: { match: Match }) {
   const placing = useApp((s) => s.placing);
   const observing = useApp((s) => s.observing);
   const aimAssist = useApp((s) => s.aimAssist);
+  const aimGuide = useApp((s) => s.aimGuide);
   const cameraMode = useApp((s) => s.cameraMode);
   const { length, width } = match.geometry;
 
@@ -134,7 +135,8 @@ export function Scene({ match }: { match: Match }) {
       <Balls match={match} />
       {/* 观察模式下隐藏球杆与瞄准线，避免遮挡视线 */}
       <Cue match={match} hidden={observing} />
-      <AimLine match={match} visible={aimAssist && !observing} />
+      {/* 观察模式下隐藏球杆与瞄准线，避免遮挡视线 */}
+      <AimLine match={match} visible={aimAssist && !observing} guide={aimGuide} />
       <CameraRig match={match} mode={cameraMode} observing={observing} />
       <PointerPlane match={match} placing={placing} observing={observing} />
       <GameLoop />

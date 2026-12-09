@@ -90,7 +90,9 @@ export function RulesView() {
         <div className="mt-6 rounded-xl border border-neutral-800 bg-neutral-900 p-5 text-sm text-neutral-400">
           <div className="font-semibold text-neutral-200">实现说明</div>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>物理引擎对所有模式（练习、对战、瞄准线开关）使用完全相同的参数与计算逻辑，辅助功能不改变物理结果。</li>
+            <li>物理引擎对所有模式（练习、对战、瞄准线与目标球方向开关）使用完全相同的参数与计算逻辑，辅助功能不改变物理结果。</li>
+            <li>"目标球方向"黄线是纯几何参考（两球心连线方向），不含旋转、投掷效应与杆偏，也不考虑目标球之后与其它球或库边的碰撞。</li>
+            <li>出杆动画结束后自动进入观察模式，球滚动期间可自由移动视角；相机不会跟随白球，也没有慢动作与回放。</li>
             <li>本版本不支持跳球物理，因此"球跳离台面"只能由出界判定通道处理，不会真实发生跳球。</li>
             <li>斯诺克的"罚失"由自动裁判按保守规则判定（未碰到活球且无球落袋），真实比赛由裁判判断击球者是否尽力。</li>
           </ul>
