@@ -109,11 +109,7 @@ export function Table({ spec, geometry }: Props) {
         </mesh>
       ))}
 
-      {/* 地面（接收阴影） */}
-      <mesh position={[0, -0.78, 0]} rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[12, 12]} />
-        <meshStandardMaterial color="#14161a" roughness={1} />
-      </mesh>
+      {/* 地面由环境提供（见 environments/），这里不再绘制，避免与房间地面重叠 */}
     </group>
   );
 }

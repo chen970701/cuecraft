@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import type { Match } from '@/core/game/match';
+import { ENVIRONMENT_IDS, THEMES } from '@/render/environments/themes';
+import type { EnvironmentId } from '@/render/environments/types';
 import { liveRefs, useApp } from '@/state/store';
 import { AimReadout } from './AimReadout';
+import { PerfPanel } from './PerfPanel';
 import { TipPad } from './TipPad';
 
 const fmtDuration = (ms: number): string => {
@@ -16,6 +20,9 @@ export function Hud({ match }: { match: Match }) {
   const tipY = useApp((s) => s.tipY);
   const cameraMode = useApp((s) => s.cameraMode);
   const observing = useApp((s) => s.observing);
+  const environment = useApp((s) => s.environment);
+  const setEnvironment = useApp((s) => s.setEnvironment);
+  const [showPerf, setShowPerf] = useState(false);
   const aimLocked = useApp((s) => s.aimLocked);
   const aimAssist = useApp((s) => s.aimAssist);
   const aimGuide = useApp((s) => s.aimGuide);
@@ -201,7 +208,9 @@ export function Hud({ match }: { match: Match }) {
 
       {/* 底部：击球控制 */}
       <div className="flex items-end justify-between gap-4">
-        <div className="pointer-events-auto rounded-lg bg-neutral-900/80 px-3 py-2 text-xs text-neutral-400 backdrop-blur">
+        <div className="flex flex-col gap-2">
+          {showPerf && <PerfPanel />}
+          <div className="pointer-events-auto rounded-lg bg-neutral-900/80 px-3 py-2 text-xs text-neutral-400 backdrop-blur">
           {observing ? (
             <>
               <div className="text-sky-300">观察模式（鼠标不会改变瞄准方向）</div>
@@ -224,6 +233,7 @@ export function Hud({ match }: { match: Match }) {
           <div className="mt-1 text-neutral-500">
             方向 <AimReadout />° · 已用时 {fmtDuration(elapsed)}
           </div>
+          </div>
         </div>
 
         <div className="pointer-events-auto flex items-end gap-4 rounded-xl bg-neutral-900/85 p-4 backdrop-blur">
@@ -238,6 +248,30 @@ export function Hud({ match }: { match: Match }) {
           </div>
 
           <div className="flex w-56 flex-col gap-3">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-neutral-400">环境</span>
+              <select
+                data-testid="env-select"
+                value={environment}
+                onChange={(e) => setEnvironment(e.target.value as EnvironmentId)}
+                className="flex-1 rounded bg-neutral-800 px-2 py-1 text-neutral-200 outline-none"
+              >
+                {ENVIRONMENT_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {THEMES[id].name}
+                  </option>
+                ))}
+              </select>
+              <button
+                data-testid="perf-toggle"
+                onClick={() => setShowPerf((v) => !v)}
+                className={`rounded px-2 py-1 ${
+                  showPerf ? 'bg-emerald-700 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
+                }`}
+              >
+                性能
+              </button>
+            </div>
             <div>
               <div className="mb-1 flex items-center justify-between text-xs text-neutral-300">
                 <span>力度</span>

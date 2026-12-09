@@ -1,7 +1,5 @@
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect } from 'react';
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { useMemo } from 'react';
 import type { Match } from '../core/game/match';
 import { liveRefs, useApp } from '../state/store';
 import { AimLine } from './AimLine';
@@ -9,46 +7,10 @@ import { Balls } from './Balls';
 import { CameraRig } from './CameraRig';
 import { fromThree } from './coords';
 import { Cue } from './Cue';
+import { Environment, Reflections } from './environments/Environment';
+import { PerfProbe } from './environments/PerfProbe';
+import { cameraBounds, THEMES } from './environments/themes';
 import { Table } from './Table';
-
-function StudioEnvironment() {
-  const { gl, scene } = useThree();
-  useEffect(() => {
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const rt = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = rt.texture;
-    scene.environmentIntensity = 0.55;
-    return () => {
-      scene.environment = null;
-      rt.dispose();
-      pmrem.dispose();
-    };
-  }, [gl, scene]);
-  return null;
-}
-
-function Lights({ length, width }: { length: number; width: number }) {
-  return (
-    <>
-      <ambientLight intensity={0.45} />
-      <directionalLight
-        position={[0.3, 3.2, 0.5]}
-        intensity={1.7}
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-left={-(length / 2 + 0.7)}
-        shadow-camera-right={length / 2 + 0.7}
-        shadow-camera-top={width / 2 + 0.7}
-        shadow-camera-bottom={-(width / 2 + 0.7)}
-        shadow-camera-near={0.5}
-        shadow-camera-far={7}
-        shadow-bias={-0.0004}
-      />
-      <pointLight position={[0, 2.6, 0]} intensity={1.1} distance={9} />
-    </>
-  );
-}
 
 /** 台面平面上的指针事件：移动鼠标瞄准，锁定后改用方向键微调；放置自由球时点击摆放母球 */
 function PointerPlane({
@@ -118,7 +80,9 @@ export function Scene({ match }: { match: Match }) {
   const aimAssist = useApp((s) => s.aimAssist);
   const aimGuide = useApp((s) => s.aimGuide);
   const cameraMode = useApp((s) => s.cameraMode);
+  const environment = useApp((s) => s.environment);
   const { length, width } = match.geometry;
+  const bounds = useMemo(() => cameraBounds(THEMES[environment]), [environment]);
 
   return (
     <Canvas
@@ -127,18 +91,17 @@ export function Scene({ match }: { match: Match }) {
       camera={{ fov: 42, near: 0.05, far: 60, position: [0, 3.2, 3.4] }}
       gl={{ antialias: true }}
     >
-      <color attach="background" args={['#0a0c0f']} />
-      <fog attach="fog" args={['#0a0c0f', 9, 22]} />
-      <StudioEnvironment />
-      <Lights length={length} width={width} />
+      <Reflections />
+      <Environment id={environment} length={length} width={width} />
       <Table spec={match.spec} geometry={match.geometry} />
       <Balls match={match} />
       {/* 观察模式下隐藏球杆与瞄准线，避免遮挡视线 */}
       <Cue match={match} hidden={observing} />
       {/* 观察模式下隐藏球杆与瞄准线，避免遮挡视线 */}
       <AimLine match={match} visible={aimAssist && !observing} guide={aimGuide} />
-      <CameraRig match={match} mode={cameraMode} observing={observing} />
+      <CameraRig match={match} mode={cameraMode} observing={observing} bounds={bounds} />
       <PointerPlane match={match} placing={placing} observing={observing} />
+      <PerfProbe environment={environment} />
       <GameLoop />
     </Canvas>
   );

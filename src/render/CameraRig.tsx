@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Match } from '../core/game/match';
 import type { CameraMode } from '../state/store';
 import { liveRefs } from '../state/store';
+import type { CameraBounds } from './environments/types';
 import { currentAimAngle } from './aim';
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
   mode: CameraMode;
   /** 自由观察模式：左键拖动平移，鼠标移动不再改变瞄准角 */
   observing: boolean;
+  /** 相机活动边界：始终留在房间内部，避免穿墙或被环境遮挡 */
+  bounds: CameraBounds;
 }
 
 /**
@@ -27,7 +30,7 @@ const canOperate = (match: Match): boolean =>
  *  - firstPerson：母球后方的真实击球视角。
  * 击球开始后相机完全固定，不跟随母球、不自动切换镜头。
  */
-export function CameraRig({ match, mode, observing }: Props) {
+export function CameraRig({ match, mode, observing, bounds }: Props) {
   const { camera, gl } = useThree();
   const orbit = useRef({ azimuth: 0, elevation: 0.9, distance: 4.0, tx: 0, tz: 0 });
   const pos = useMemo(() => new THREE.Vector3(), []);
@@ -194,6 +197,11 @@ export function CameraRig({ match, mode, observing }: Props) {
       );
       look.set(tx, 0, tz + width * 0.16);
     }
+
+    // 相机始终留在房间内部：不会穿墙，也不会被靠墙的家具挡住球桌
+    pos.x = Math.min(bounds.maxX, Math.max(bounds.minX, pos.x));
+    pos.y = Math.min(bounds.maxY, Math.max(bounds.minY, pos.y));
+    pos.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, pos.z));
 
     if (aiming || !frozen.current.valid) {
       frozen.current.pos.copy(pos);

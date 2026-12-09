@@ -1,3 +1,4 @@
+import { ENVIRONMENT_IDS, THEMES } from '@/render/environments/themes';
 import { useApp } from '@/state/store';
 
 export function SettingsView() {
@@ -5,18 +6,48 @@ export function SettingsView() {
   const muted = useApp((s) => s.muted);
   const aimAssist = useApp((s) => s.aimAssist);
   const aimGuide = useApp((s) => s.aimGuide);
+  const environment = useApp((s) => s.environment);
   const setVolume = useApp((s) => s.setVolume);
   const setMuted = useApp((s) => s.setMuted);
   const toggleAimAssist = useApp((s) => s.toggleAimAssist);
   const toggleAimGuide = useApp((s) => s.toggleAimGuide);
+  const setEnvironment = useApp((s) => s.setEnvironment);
   const setScreen = useApp((s) => s.setScreen);
 
   return (
-    <div className="flex h-full w-full items-center justify-center bg-neutral-950 px-6">
+    <div className="flex h-full w-full items-center justify-center overflow-y-auto bg-neutral-950 px-6 py-8">
       <div className="w-full max-w-md rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
         <h2 className="text-xl font-bold text-neutral-100">设置</h2>
 
         <div className="mt-6 space-y-5">
+          <div>
+            <div className="mb-2 text-sm text-neutral-300">室内环境</div>
+            <div className="space-y-2">
+              {ENVIRONMENT_IDS.map((id) => {
+                const theme = THEMES[id];
+                const active = id === environment;
+                return (
+                  <button
+                    key={id}
+                    data-testid={`env-${id}`}
+                    onClick={() => setEnvironment(id)}
+                    className={`w-full rounded-lg border px-3 py-2 text-left transition ${
+                      active
+                        ? 'border-emerald-500 bg-emerald-950/40'
+                        : 'border-neutral-800 bg-neutral-900/60 hover:border-neutral-700'
+                    }`}
+                  >
+                    <div className="text-sm font-medium text-neutral-100">{theme.name}</div>
+                    <div className="text-xs text-neutral-500">{theme.tagline}</div>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-1.5 text-xs text-neutral-500">
+              环境只影响画面，不影响物理与比赛；进入球局后也可以在右下角随时切换。
+            </div>
+          </div>
+
           <div>
             <div className="mb-1 flex justify-between text-sm text-neutral-300">
               <span>音量</span>

@@ -3,6 +3,8 @@ import { sound } from '@/audio/sound';
 import { Match, type MatchConfig, type MatchResult } from '@/core/game/match';
 import type { ShotIntent } from '@/core/physics';
 import type { DecisionInput, PendingDecision } from '@/core/rules';
+import { isEnvironmentId } from '@/render/environments/themes';
+import type { EnvironmentId } from '@/render/environments/types';
 import {
   computeStats,
   listMatches,
@@ -49,6 +51,8 @@ interface Settings {
   aimAssist: boolean;
   /** 目标球指向线（新手辅助） */
   aimGuide: boolean;
+  /** 室内环境 */
+  environment: EnvironmentId;
 }
 
 function loadSettings(): Settings {
@@ -61,12 +65,13 @@ function loadSettings(): Settings {
         muted: Boolean(parsed.muted),
         aimAssist: parsed.aimAssist !== false,
         aimGuide: parsed.aimGuide !== false,
+        environment: isEnvironmentId(parsed.environment) ? parsed.environment : 'modern',
       };
     }
   } catch {
     /* 忽略读取失败 */
   }
-  return { volume: 0.7, muted: false, aimAssist: true, aimGuide: true };
+  return { volume: 0.7, muted: false, aimAssist: true, aimGuide: true, environment: 'modern' };
 }
 
 function persistSettings(s: Settings): void {
@@ -95,6 +100,8 @@ export interface AppState {
   aimAssist: boolean;
   /** 目标球指向线：接触位置与目标球大致运动方向（纯几何辅助，不影响物理结果） */
   aimGuide: boolean;
+  /** 当前室内环境（只影响渲染，不影响物理） */
+  environment: EnvironmentId;
   message: string;
   decision: PendingDecision | null;
   placing: boolean;
@@ -120,6 +127,7 @@ export interface AppState {
   toggleObserving: () => void;
   toggleAimLock: () => void;
   toggleAimGuide: () => void;
+  setEnvironment: (id: EnvironmentId) => void;
   resetView: () => void;
   toggleAimAssist: () => void;
   setScreen: (s: Screen) => void;
@@ -132,7 +140,21 @@ const initial = loadSettings();
 sound.setVolume(initial.volume);
 sound.setMuted(initial.muted);
 
-export const useApp = create<AppState>((set, get) => ({
+export const useApp = create<AppState>((set, get) => {
+  /** 持久化设置：只写 localStorage，不触碰比赛与物理状态 */
+  const saveSettings = (patch: Partial<Settings> = {}): void => {
+    const s = get();
+    persistSettings({
+      volume: s.volume,
+      muted: s.muted,
+      aimAssist: s.aimAssist,
+      aimGuide: s.aimGuide,
+      environment: s.environment,
+      ...patch,
+    });
+  };
+
+  return {
   screen: 'lobby',
   match: null,
   config: null,
@@ -146,6 +168,7 @@ export const useApp = create<AppState>((set, get) => ({
   aimLocked: false,
   aimAssist: initial.aimAssist,
   aimGuide: initial.aimGuide,
+  environment: initial.environment,
   message: '',
   decision: null,
   placing: false,
@@ -376,46 +399,33 @@ export const useApp = create<AppState>((set, get) => ({
   toggleAimAssist: () => {
     const next = !get().aimAssist;
     set({ aimAssist: next });
-    persistSettings({
-      volume: get().volume,
-      muted: get().muted,
-      aimAssist: next,
-      aimGuide: get().aimGuide,
-    });
+    saveSettings({ aimAssist: next });
   },
   toggleAimGuide: () => {
     const next = !get().aimGuide;
     set({ aimGuide: next });
-    persistSettings({
-      volume: get().volume,
-      muted: get().muted,
-      aimAssist: get().aimAssist,
-      aimGuide: next,
-    });
+    saveSettings({ aimGuide: next });
+  },
+  /** 切换室内环境：只改渲染，物理状态与比赛进度完全不受影响 */
+  setEnvironment: (id) => {
+    if (get().environment === id) return;
+    set({ environment: id });
+    saveSettings({ environment: id });
   },
   setScreen: (s) => set({ screen: s }),
   setVolume: (v) => {
     sound.setVolume(v);
     set({ volume: v });
-    persistSettings({
-      volume: v,
-      muted: get().muted,
-      aimAssist: get().aimAssist,
-      aimGuide: get().aimGuide,
-    });
+    saveSettings({ volume: v });
   },
   setMuted: (m) => {
     sound.setMuted(m);
     set({ muted: m });
-    persistSettings({
-      volume: get().volume,
-      muted: m,
-      aimAssist: get().aimAssist,
-      aimGuide: get().aimGuide,
-    });
+    saveSettings({ muted: m });
   },
   loadHistory: async () => {
     const records = await listMatches();
     set({ records, stats: computeStats(records) });
   },
-}));
+  };
+});

@@ -1,0 +1,111 @@
+import * as THREE from 'three';
+
+/**
+ * 几何体与无贴图材质的模块级缓存。
+ *
+ * 环境切换时房间会卸载再挂载，但几何体和纯色材质可以跨环境复用，
+ * 既避免重复上传 GPU 资源，也减少着色器程序数量。
+ * 带贴图的材质不使用缓存（贴图会随环境卸载释放），由各环境组件自行创建与销毁。
+ */
+
+const geoCache = new Map<string, THREE.BufferGeometry>();
+const matCache = new Map<string, THREE.Material>();
+
+export function boxGeo(w: number, h: number, d: number): THREE.BufferGeometry {
+  const key = `box:${w}:${h}:${d}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new THREE.BoxGeometry(w, h, d);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+export function cylGeo(
+  radiusTop: number,
+  radiusBottom: number,
+  height: number,
+  segments = 16,
+): THREE.BufferGeometry {
+  const key = `cyl:${radiusTop}:${radiusBottom}:${height}:${segments}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+export function sphereGeo(radius: number, widthSegments = 16, heightSegments = 12): THREE.BufferGeometry {
+  const key = `sph:${radius}:${widthSegments}:${heightSegments}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new THREE.SphereGeometry(radius, widthSegments, heightSegments);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+export function planeGeo(w: number, h: number): THREE.BufferGeometry {
+  const key = `plane:${w}:${h}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new THREE.PlaneGeometry(w, h);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+export function torusGeo(radius: number, tube: number, radialSegments = 10, tubularSegments = 40): THREE.BufferGeometry {
+  const key = `torus:${radius}:${tube}:${radialSegments}:${tubularSegments}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new THREE.TorusGeometry(radius, tube, radialSegments, tubularSegments);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+export interface StdMatOptions {
+  color: string;
+  roughness?: number;
+  metalness?: number;
+  emissive?: string;
+  emissiveIntensity?: number;
+}
+
+/** 标准材质（无贴图，走缓存） */
+export function stdMat(o: StdMatOptions): THREE.MeshStandardMaterial {
+  const key = `std:${o.color}:${o.roughness ?? 0.7}:${o.metalness ?? 0}:${o.emissive ?? ''}:${o.emissiveIntensity ?? 0}`;
+  let m = matCache.get(key) as THREE.MeshStandardMaterial | undefined;
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      color: o.color,
+      roughness: o.roughness ?? 0.7,
+      metalness: o.metalness ?? 0,
+      emissive: o.emissive ? new THREE.Color(o.emissive) : new THREE.Color('#000000'),
+      emissiveIntensity: o.emissiveIntensity ?? 0,
+    });
+    matCache.set(key, m);
+  }
+  return m;
+}
+
+/** 自发光材质（灯具、屏幕边框等），无光照计算，开销最小 */
+export function glowMat(color: string): THREE.MeshBasicMaterial {
+  const key = `glow:${color}`;
+  let m = matCache.get(key) as THREE.MeshBasicMaterial | undefined;
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color });
+    matCache.set(key, m);
+  }
+  return m;
+}
+
+/** 释放全部缓存（仅在热更新或测试清理时使用） */
+export function disposeShared(): void {
+  for (const g of geoCache.values()) g.dispose();
+  for (const m of matCache.values()) m.dispose();
+  geoCache.clear();
+  matCache.clear();
+}
