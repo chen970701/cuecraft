@@ -1,6 +1,8 @@
 import { perfStats, textureBytes, textureList } from '@/render/environments/perf';
 import { ballRenderDebug } from '@/render/Balls';
-import { cameraOverride } from '@/render/CameraRig';
+import { cameraOverride, cameraState, debugView } from '@/render/CameraRig';
+import { fromThree } from '@/render/coords';
+import * as THREE from 'three';
 import { liveRefs, useApp } from '@/state/store';
 
 /**
@@ -43,6 +45,24 @@ export function installDebugHooks(): void {
         })),
       };
     },
+    /** 调试用：屏幕坐标 → 台面物理坐标（核验触摸点击位置） */
+    pickTable: (clientX: number, clientY: number) => {
+      const { camera, domElement } = debugView;
+      if (!camera || !domElement) return null;
+      const rect = domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      const hit = new THREE.Vector3();
+      if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.001), hit)) return null;
+      const p = fromThree(hit.x, hit.z);
+      return { x: p.x, y: p.y };
+    },
+    /** 调试用：当前相机轨道参数的只读快照（核验触摸缩放 / 旋转手势） */
+    cameraState: () => ({ ...cameraState }),
     /** 调试用：最近一帧各球体的渲染位置与可见性（核验落袋动画） */
     renderBalls: () => ballRenderDebug.map((d) => ({ ...d })),
     /** 调试用：把某个球直接摆到指定物理坐标（仅用于自动化截图核验） */

@@ -15,7 +15,7 @@ export function SettingsView() {
   const setScreen = useApp((s) => s.setScreen);
 
   return (
-    <div className="flex h-full w-full items-center justify-center overflow-y-auto bg-neutral-950 px-6 py-8">
+    <div className="flex h-full w-full items-start justify-center overflow-y-auto bg-neutral-950 px-4 py-6 sm:items-center sm:px-6 sm:py-8">
       <div className="w-full max-w-md rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
         <h2 className="text-xl font-bold text-neutral-100">设置</h2>
 

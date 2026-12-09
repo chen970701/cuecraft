@@ -52,7 +52,7 @@ export function RulesView() {
   const setScreen = useApp((s) => s.setScreen);
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-neutral-950 px-6 py-8">
+    <div className="h-full w-full overflow-y-auto bg-neutral-950 px-4 py-6 sm:px-6 sm:py-8">
       <div className="mx-auto w-full max-w-4xl">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold text-neutral-100">玩法规则</h2>
@@ -72,7 +72,7 @@ export function RulesView() {
           return (
             <div
               key={s.game}
-              className="mt-6 rounded-xl border border-neutral-800 bg-neutral-900 p-5"
+              className="mt-6 rounded-xl border border-neutral-800 bg-neutral-900 p-4 sm:p-5"
             >
               <div className="text-lg font-semibold text-neutral-100">{spec.label}</div>
               <div className="mt-1 text-xs text-neutral-400">
@@ -87,7 +87,7 @@ export function RulesView() {
           );
         })}
 
-        <div className="mt-6 rounded-xl border border-neutral-800 bg-neutral-900 p-5 text-sm text-neutral-400">
+        <div className="mt-6 rounded-xl border border-neutral-800 bg-neutral-900 p-4 sm:p-5 text-sm text-neutral-400">
           <div className="font-semibold text-neutral-200">实现说明</div>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>物理引擎对所有模式（练习、对战、瞄准线与目标球方向开关）使用完全相同的参数与计算逻辑，辅助功能不改变物理结果。</li>

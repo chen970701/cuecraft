@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { Match } from '../core/game/match';
 import { liveRefs, useApp } from '../state/store';
 import { AimLine } from './AimLine';
@@ -24,6 +24,9 @@ function PointerPlane({
 }) {
   const placeCueBall = useApp((s) => s.placeCueBall);
   const toggleAimLock = useApp((s) => s.toggleAimLock);
+  // 触屏：拖动是瞄准 / 放球，只有轻点才算「点击台面」；避免拖完手指误锁定瞄准
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const touchMoved = useRef(false);
 
   const toPhysics = (e: { point: { x: number; z: number } }) =>
     fromThree(e.point.x, e.point.z);
@@ -32,9 +35,22 @@ function PointerPlane({
     <mesh
       rotation-x={-Math.PI / 2}
       position-y={0.001}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch') {
+          touchStart.current = { x: e.clientX, y: e.clientY };
+          touchMoved.current = false;
+        }
+      }}
       onPointerMove={(e) => {
+        if (touchStart.current && e.pointerType === 'touch') {
+          if (Math.hypot(e.clientX - touchStart.current.x, e.clientY - touchStart.current.y) > 10) {
+            touchMoved.current = true;
+          }
+        }
         // 观察模式下鼠标只用于观察，不改变瞄准角
         if (observing) return;
+        // 双指捏合 / 旋转期间不改瞄准方向
+        if (performance.now() < liveRefs.touchGestureUntil) return;
         const p = toPhysics(e);
         if (placing) {
           if (match.canPlaceCueBall(p.x, p.y)) match.sim.placeBall(0, p.x, p.y);
@@ -50,6 +66,11 @@ function PointerPlane({
         liveRefs.aimAngle = Math.atan2(dy, dx);
       }}
       onClick={(e) => {
+        if (touchMoved.current) {
+          touchMoved.current = false;
+          return;
+        }
+        if (performance.now() < liveRefs.touchGestureUntil) return;
         if (observing) return;
         if (placing) {
           const p = toPhysics(e);
@@ -74,7 +95,7 @@ function GameLoop() {
   return null;
 }
 
-export function Scene({ match }: { match: Match }) {
+export function Scene({ match, mobile = false }: { match: Match; mobile?: boolean }) {
   const placing = useApp((s) => s.placing);
   const observing = useApp((s) => s.observing);
   const aimAssist = useApp((s) => s.aimAssist);
@@ -99,7 +120,7 @@ export function Scene({ match }: { match: Match }) {
       <Cue match={match} hidden={observing} />
       {/* 观察模式下隐藏球杆与瞄准线，避免遮挡视线 */}
       <AimLine match={match} visible={aimAssist && !observing} guide={aimGuide} />
-      <CameraRig match={match} mode={cameraMode} observing={observing} bounds={bounds} />
+      <CameraRig match={match} mode={cameraMode} observing={observing} bounds={bounds} mobile={mobile} />
       <PointerPlane match={match} placing={placing} observing={observing} />
       <PerfProbe environment={environment} />
       <GameLoop />

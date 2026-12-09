@@ -29,8 +29,8 @@ export function ResultView() {
   const winnerName = result.winner === null ? '无' : result.players[result.winner];
 
   return (
-    <div className="flex h-full w-full items-center justify-center bg-neutral-950 px-6">
-      <div className="w-full max-w-xl rounded-2xl border border-neutral-800 bg-neutral-900/80 p-8">
+    <div className="flex h-full w-full items-center justify-center bg-neutral-950 px-4 py-6 sm:px-6">
+      <div className="w-full max-w-xl rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5 sm:p-8">
         <div className="text-center text-xs text-neutral-400">
           {spec.label} · {isVersus ? '双人对战' : '自由练习'} · 比赛编号 #{result.startedAt}
         </div>

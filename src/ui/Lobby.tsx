@@ -23,9 +23,9 @@ export function Lobby() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-neutral-950 px-6 py-10">
+    <div className="flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-neutral-950 px-4 py-6 sm:px-6 sm:py-10">
       <div className="w-full max-w-4xl">
-        <h1 className="text-center text-4xl font-bold tracking-wider text-neutral-100">
+        <h1 className="text-center text-2xl font-bold tracking-wider text-neutral-100 sm:text-4xl">
           REAL BILLIARDS 3D
         </h1>
         <p className="mt-2 text-center text-sm text-neutral-400">
@@ -106,7 +106,7 @@ export function Lobby() {
         <div className="mt-8 flex justify-center">
           <button
             onClick={start}
-            className="rounded-xl bg-emerald-600 px-12 py-3.5 text-lg font-semibold text-white transition hover:bg-emerald-500"
+            className="rounded-xl bg-emerald-600 px-10 py-3.5 text-lg font-semibold text-white transition hover:bg-emerald-500"
           >
             开始
           </button>

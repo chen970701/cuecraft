@@ -22,7 +22,7 @@ export function HistoryView() {
   }, [loadHistory]);
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-neutral-950 px-6 py-8">
+    <div className="h-full w-full overflow-y-auto bg-neutral-950 px-4 py-6 sm:px-6 sm:py-8">
       <div className="mx-auto w-full max-w-5xl">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold text-neutral-100">比赛历史</h2>
@@ -54,7 +54,7 @@ export function HistoryView() {
         {stats && stats.players.length > 0 && (
           <div className="mt-6 rounded-xl border border-neutral-800 bg-neutral-900 p-4">
             <div className="mb-3 text-sm font-semibold text-neutral-200">玩家胜场与胜率</div>
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-sm">
               <thead>
                 <tr className="text-left text-neutral-400">
                   <th className="pb-2">玩家</th>
@@ -73,7 +73,7 @@ export function HistoryView() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
 
@@ -83,7 +83,7 @@ export function HistoryView() {
             {records.length === 0 ? (
               <div className="py-8 text-center text-sm text-neutral-500">暂无比赛记录</div>
             ) : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-sm">
                 <thead>
                   <tr className="text-left text-neutral-400">
                     <th className="pb-2">编号</th>
@@ -114,7 +114,7 @@ export function HistoryView() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </div>
 

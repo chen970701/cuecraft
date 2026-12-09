@@ -5,9 +5,11 @@ interface Props {
   tipY: number;
   max: number;
   onChange: (x: number, y: number) => void;
+  /** 移动端紧凑尺寸：更大的触控圆面、隐藏预设按钮（预设放到「更多」面板） */
+  compact?: boolean;
 }
 
-const PRESETS: { label: string; x: number; y: number }[] = [
+export const TIP_PRESETS: { label: string; x: number; y: number }[] = [
   { label: '中心', x: 0, y: 0 },
   { label: '高杆', x: 0, y: 0.55 },
   { label: '低杆', x: 0, y: -0.55 },
@@ -16,7 +18,7 @@ const PRESETS: { label: string; x: number; y: number }[] = [
 ];
 
 /** 白球击球点控制器：在有效范围内自由选择任意击球点 */
-export function TipPad({ tipX, tipY, max, onChange }: Props) {
+export function TipPad({ tipX, tipY, max, onChange, compact = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   const update = (clientX: number, clientY: number) => {
@@ -38,13 +40,15 @@ export function TipPad({ tipX, tipY, max, onChange }: Props) {
     <div className="flex flex-col items-center gap-2">
       <div
         ref={ref}
-        className="relative h-32 w-32 cursor-crosshair rounded-full border border-neutral-500 bg-gradient-to-br from-neutral-100 to-neutral-300 shadow-inner"
+        className={`relative cursor-crosshair rounded-full border border-neutral-500 bg-gradient-to-br from-neutral-100 to-neutral-300 shadow-inner ${
+          compact ? 'h-[86px] w-[86px] touch-none' : 'h-32 w-32'
+        }`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           update(e.clientX, e.clientY);
         }}
         onPointerMove={(e) => {
-          if (e.buttons === 1) update(e.clientX, e.clientY);
+          if (e.pointerType === 'touch' || e.buttons === 1) update(e.clientX, e.clientY);
         }}
       >
         <div className="absolute inset-2 rounded-full border border-dashed border-neutral-400/70" />
@@ -56,20 +60,24 @@ export function TipPad({ tipX, tipY, max, onChange }: Props) {
           }}
         />
       </div>
-      <div className="text-[11px] text-neutral-400">
-        偏移 {tipX.toFixed(2)} / {tipY.toFixed(2)}
-      </div>
-      <div className="flex flex-wrap justify-center gap-1">
-        {PRESETS.map((p) => (
-          <button
-            key={p.label}
-            onClick={() => onChange(p.x, p.y)}
-            className="rounded bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-200 hover:bg-neutral-700"
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+      {!compact && (
+        <>
+          <div className="text-[11px] text-neutral-400">
+            偏移 {tipX.toFixed(2)} / {tipY.toFixed(2)}
+          </div>
+          <div className="flex flex-wrap justify-center gap-1">
+            {TIP_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                onClick={() => onChange(p.x, p.y)}
+                className="rounded bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-200 hover:bg-neutral-700"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

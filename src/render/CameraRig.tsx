@@ -14,6 +14,8 @@ interface Props {
   observing: boolean;
   /** 相机活动边界：始终留在房间内部，避免穿墙或被环境遮挡 */
   bounds: CameraBounds;
+  /** 移动端：竖屏时按画面宽高比拉远默认视距，保证整张球台可见 */
+  mobile?: boolean;
 }
 
 /**
@@ -21,6 +23,21 @@ interface Props {
  * 不参与任何业务逻辑，缺省字段保持相机自身的值。
  */
 export const cameraOverride: Partial<{ azimuth: number; elevation: number; distance: number; tx: number; tz: number }> = {};
+
+/** 调试用：每帧同步一次真实的相机轨道状态，供自动化测试核验手势（只读，不影响渲染） */
+export const cameraState: { azimuth: number; elevation: number; distance: number; tx: number; tz: number } = {
+  azimuth: 0,
+  elevation: 0.9,
+  distance: 4,
+  tx: 0,
+  tz: 0,
+};
+
+/** 调试用：当前相机与画布引用，供自动化测试把屏幕坐标换算成台面坐标 */
+export const debugView: { camera: THREE.Camera | null; domElement: HTMLElement | null } = {
+  camera: null,
+  domElement: null,
+};
 
 /**
  * 相机可操作的条件：瞄准阶段或球滚动期间（观察模式），且没有出杆动画。
@@ -36,7 +53,7 @@ const canOperate = (match: Match): boolean =>
  *  - firstPerson：母球后方的真实击球视角。
  * 击球开始后相机完全固定，不跟随母球、不自动切换镜头。
  */
-export function CameraRig({ match, mode, observing, bounds }: Props) {
+export function CameraRig({ match, mode, observing, bounds, mobile = false }: Props) {
   const { camera, gl } = useThree();
   const orbit = useRef({ azimuth: 0, elevation: 0.9, distance: 4.0, tx: 0, tz: 0 });
   const pos = useMemo(() => new THREE.Vector3(), []);
@@ -45,8 +62,12 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
   const lastReset = useRef(liveRefs.viewReset);
 
   const { length, width, halfLength, halfWidth } = match.geometry;
+  // 竖屏横向视野很窄（fov 是垂直方向），把球台长边转到屏幕纵向，整张台与开球线区才都在画面内。
+  // 桌面端 `mobile=false`，方位角、视距与取景偏移都保持原样。
+  const aspect = (gl.domElement.clientWidth || 1) / (gl.domElement.clientHeight || 1);
+  const portrait = mobile && aspect < 1;
   const defaultOrbit = (): typeof orbit.current => ({
-    azimuth: 0,
+    azimuth: portrait ? Math.PI / 2 : 0,
     elevation: 0.9,
     distance: Math.max(4.0, length * 1.62),
     tx: 0,
@@ -58,7 +79,7 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
     orbit.current = defaultOrbit();
     frozen.current.valid = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match, length]);
+  }, [match, length, portrait]);
 
   // 手动复位视角
   useEffect(() => {
@@ -77,20 +98,66 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
     let drag: 'rotate' | 'pan' | null = null;
     let lastX = 0;
     let lastY = 0;
+    // 触摸：记录按下的手指；两指时进入捏合 / 旋转 / 平移手势
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { dist: number; angle: number; cx: number; cy: number } | null = null;
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
     const hit = new THREE.Vector3();
     const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     // 画面中心在台面上的偏移（让球桌避开底部控制区），两种模式下保持一致
-    const lookOffset = width * 0.16;
+    const lookOffset = portrait ? 0 : width * 0.16;
+
+    const firstTwo = (): [{ x: number; y: number }, { x: number; y: number }] | null => {
+      const pts = [...touches.values()];
+      return pts.length >= 2 ? [pts[0], pts[1]] : null;
+    };
+    const pinchState = () => {
+      const pair = firstTwo();
+      if (!pair) return null;
+      const [a, b] = pair;
+      return {
+        dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+        angle: Math.atan2(b.y - a.y, b.x - a.x),
+        cx: (a.x + b.x) / 2,
+        cy: (a.y + b.y) / 2,
+      };
+    };
+
+    /** 屏幕像素位移 → 台面平移（鼠标拖动与双指拖动共用同一套换算） */
+    const applyPan = (dx: number, dy: number): void => {
+      const o = orbit.current;
+      const h = el.clientHeight || 1;
+      const fov = camera instanceof THREE.PerspectiveCamera ? camera.fov : 42;
+      const worldPerPixel = (2 * o.distance * Math.tan((fov * Math.PI) / 360)) / h;
+      const rx = Math.cos(o.azimuth);
+      const rz = -Math.sin(o.azimuth);
+      const fx = -Math.sin(o.azimuth);
+      const fz = -Math.cos(o.azimuth);
+      o.tx += (-dx * rx + dy * fx) * worldPerPixel;
+      o.tz += (-dx * rz + dy * fz) * worldPerPixel;
+      o.tx = Math.max(-halfLength, Math.min(halfLength, o.tx));
+      o.tz = Math.max(-halfWidth, Math.min(halfWidth, o.tz));
+    };
 
     const onDown = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size >= 2) {
+          drag = null;
+          pinch = pinchState();
+          liveRefs.touchGestureUntil = performance.now() + 350;
+          e.preventDefault();
+          return;
+        }
+      }
       if (!canOperate(match)) return;
       if (e.button === 2 || e.button === 1) {
         drag = 'rotate';
       } else if (e.button === 0 && observing) {
         drag = 'pan';
       } else {
+        // 触屏单指在非观察模式下留给台面做瞄准 / 放球，不接管相机
         return;
       }
       lastX = e.clientX;
@@ -99,6 +166,47 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
     };
 
     const onMove = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size >= 2 && pinch) {
+          if (!canOperate(match)) return;
+          const next = pinchState();
+          if (!next) return;
+          const o = orbit.current;
+          // 捏合缩放：两指拉开 → 视距缩短；靠拢 → 视距拉远
+          const oldDist = o.distance;
+          const newDist = Math.min(8, Math.max(0.4, oldDist * (pinch.dist / next.dist)));
+          if (newDist !== oldDist) {
+            if (mode === 'overview' && observing) {
+              const rect = el.getBoundingClientRect();
+              ndc.set(
+                ((next.cx - rect.left) / rect.width) * 2 - 1,
+                -((next.cy - rect.top) / rect.height) * 2 + 1,
+              );
+              raycaster.setFromCamera(ndc, camera);
+              if (raycaster.ray.intersectPlane(tablePlane, hit)) {
+                const k = newDist / oldDist;
+                o.tx = hit.x + (o.tx - hit.x) * k;
+                o.tz = hit.z + (o.tz + lookOffset - hit.z) * k - lookOffset;
+              }
+            }
+            o.distance = newDist;
+          }
+          // 双指旋转：手指连线转多少，台面就反向转多少
+          if (mode === 'overview') {
+            let da = next.angle - pinch.angle;
+            if (da > Math.PI) da -= 2 * Math.PI;
+            if (da < -Math.PI) da += 2 * Math.PI;
+            o.azimuth -= da;
+          }
+          // 双指整体拖动 = 平移（观察模式下更直观）
+          applyPan(next.cx - pinch.cx, next.cy - pinch.cy);
+          pinch = next;
+          liveRefs.touchGestureUntil = performance.now() + 350;
+          e.preventDefault();
+          return;
+        }
+      }
       if (!drag) return;
       if (!canOperate(match)) {
         drag = null;
@@ -117,25 +225,14 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
         );
         return;
       }
-
-      // 平移：按屏幕像素换算台面位移，拖动距离随视距缩放
-      const o = orbit.current;
-      const h = el.clientHeight || 1;
-      const fov = camera instanceof THREE.PerspectiveCamera ? camera.fov : 42;
-      const worldPerPixel = (2 * o.distance * Math.tan((fov * Math.PI) / 360)) / h;
-      // 相机右方向 (cos az, 0, −sin az)，台面前向 (−sin az, 0, −cos az)
-      const rx = Math.cos(o.azimuth);
-      const rz = -Math.sin(o.azimuth);
-      const fx = -Math.sin(o.azimuth);
-      const fz = -Math.cos(o.azimuth);
-      o.tx += (-dx * rx + dy * fx) * worldPerPixel;
-      o.tz += (-dx * rz + dy * fz) * worldPerPixel;
-      // 观察中心不允许拖出球桌范围
-      o.tx = Math.max(-halfLength, Math.min(halfLength, o.tx));
-      o.tz = Math.max(-halfWidth, Math.min(halfWidth, o.tz));
+      applyPan(dx, dy);
     };
 
-    const onUp = (): void => {
+    const onUp = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') {
+        touches.delete(e.pointerId);
+        if (touches.size < 2) pinch = null;
+      }
       drag = null;
     };
 
@@ -147,7 +244,6 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
       const newDist = Math.min(8, Math.max(0.4, oldDist + e.deltaY * 0.002));
       if (newDist === oldDist) return;
 
-      // 观察模式下以鼠标所指的台面点为中心缩放，保证想看的球留在画面里
       if (mode === 'overview' && observing) {
         const rect = el.getBoundingClientRect();
         ndc.set(
@@ -157,7 +253,6 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
         raycaster.setFromCamera(ndc, camera);
         if (raycaster.ray.intersectPlane(tablePlane, hit)) {
           const k = newDist / oldDist;
-          // 画面中心是 (tx, tz + lookOffset)，围绕鼠标所指台面点等比缩放
           o.tx = hit.x + (o.tx - hit.x) * k;
           o.tz = hit.z + (o.tz + lookOffset - hit.z) * k - lookOffset;
           o.tx = Math.max(-halfLength, Math.min(halfLength, o.tx));
@@ -172,18 +267,23 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
     el.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('contextmenu', onContext);
     return () => {
       el.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('contextmenu', onContext);
     };
-  }, [gl, camera, match, observing, mode, halfLength, halfWidth, width]);
+  }, [gl, camera, match, observing, mode, halfLength, halfWidth, width, portrait]);
 
   useFrame(() => {
+    debugView.camera = camera;
+    debugView.domElement = gl.domElement;
+    Object.assign(cameraState, orbit.current);
     const cue = match.cueBall;
     const aiming = canOperate(match);
 

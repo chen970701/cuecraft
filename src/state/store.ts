@@ -37,10 +37,13 @@ export const liveRefs: {
   strike: StrikeAnim | null;
   /** 递增即请求相机回到默认视角 */
   viewReset: number;
+  /** 双指手势结束后的短暂抑制期：避免捏合抬起时的 click 误触发锁定瞄准 */
+  touchGestureUntil: number;
 } = {
   aimAngle: 0,
   strike: null,
   viewReset: 0,
+  touchGestureUntil: 0,
 };
 
 const SETTINGS_KEY = 'real-billiards-3d-settings';

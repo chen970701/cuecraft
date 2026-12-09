@@ -3,6 +3,8 @@ import { sound } from '@/audio/sound';
 import { Scene } from '@/render/Scene';
 import { liveRefs, useApp } from '@/state/store';
 import { Hud } from './Hud';
+import { MobileHud } from './mobile/MobileHud';
+import { useMobile } from './mobile/useMobile';
 
 export function GameView() {
   const match = useApp((s) => s.match);
@@ -10,6 +12,7 @@ export function GameView() {
   const toggleObserving = useApp((s) => s.toggleObserving);
   const toggleAimLock = useApp((s) => s.toggleAimLock);
   const resetView = useApp((s) => s.resetView);
+  const mobile = useMobile();
 
   useEffect(() => {
     sound.unlock();
@@ -46,10 +49,11 @@ export function GameView() {
 
   return (
     <div className="relative h-full w-full">
-      <Scene match={match} />
+      <Scene match={match} mobile={mobile} />
       {/* 画面暗角：把视线收向球桌，营造电影感（纯 CSS，不影响 3D 渲染与物理） */}
       <div className="vignette pointer-events-none absolute inset-0" />
-      <Hud match={match} />
+      {/* 桌面端与移动端是两套独立布局，但共用同一个 Match、同一套 store 动作 */}
+      {mobile ? <MobileHud match={match} /> : <Hud match={match} />}
     </div>
   );
 }

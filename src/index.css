@@ -4,6 +4,7 @@ html,
 body,
 #root {
   height: 100%;
+  height: 100dvh;
   margin: 0;
   overflow: hidden;
   user-select: none;
@@ -17,4 +18,16 @@ body,
     rgba(0, 0, 0, 0.2) 80%,
     rgba(0, 0, 0, 0.42) 100%
   );
+}
+
+/* 触摸交互：画面与控件都不交给浏览器做滚动 / 双指缩放，手势全部由应用处理 */
+canvas {
+  touch-action: none;
+}
+button,
+input,
+select,
+label {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
