@@ -1,4 +1,6 @@
 import { perfStats, textureBytes, textureList } from '@/render/environments/perf';
+import { ballRenderDebug } from '@/render/Balls';
+import { cameraOverride } from '@/render/CameraRig';
 import { liveRefs, useApp } from '@/state/store';
 
 /**
@@ -40,6 +42,34 @@ export function installDebugHooks(): void {
           out: b.out,
         })),
       };
+    },
+    /** 调试用：最近一帧各球体的渲染位置与可见性（核验落袋动画） */
+    renderBalls: () => ballRenderDebug.map((d) => ({ ...d })),
+    /** 调试用：把某个球直接摆到指定物理坐标（仅用于自动化截图核验） */
+    placeBall: (id: number, x: number, y: number) => {
+      const match = useApp.getState().match;
+      match?.sim.placeBall(id, x, y);
+    },
+    /** 调试用：指定瞄准方向（弧度）与力度并立即出杆，仍走完整的出杆动画与物理流程 */
+    shoot: (angle: number, power: number) => {
+      const state = useApp.getState();
+      if (!state.match || state.match.phase !== 'aiming') return;
+      liveRefs.aimAngle = angle;
+      useApp.setState({ power, aimLocked: true, placing: false, revision: state.revision + 1 });
+      state.requestShot();
+    },
+    /**
+     * 调试用：直接指定俯视相机轨道参数（方位角 / 仰角 / 视距 / 观察中心），
+     * 用于自动化截图核验近景。传 null 清除覆盖，恢复相机自身的参数。
+     * 只在 overview 模式下生效，不参与任何业务逻辑。
+     */
+    setCamera: (
+      o: Partial<{ azimuth: number; elevation: number; distance: number; tx: number; tz: number }> | null,
+    ) => {
+      for (const k of Object.keys(cameraOverride) as (keyof typeof cameraOverride)[]) {
+        delete cameraOverride[k];
+      }
+      if (o) Object.assign(cameraOverride, o);
     },
   };
 

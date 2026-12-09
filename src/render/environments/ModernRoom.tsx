@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { LightWash } from './atmosphere';
 import {
   Armchair,
   CoffeeTable,
   CueRack,
+  FloorLamp,
   LinearLight,
   MediaConsole,
   PendantRing,
@@ -10,6 +12,7 @@ import {
   Rug,
   Sofa,
   WallPanel,
+  Window,
 } from './furniture';
 import { RoomShell } from './Room';
 import {
@@ -19,6 +22,7 @@ import {
   makePlasterTexture,
   makePosterTexture,
   makeScreenTexture,
+  makeWindowTexture,
   makeWoodFloorTexture,
   SOUTH,
   useRoomResources,
@@ -40,14 +44,16 @@ export function ModernRoom({ theme }: { theme: EnvironmentTheme }) {
     const tv = makeScreenTexture('modern-tv', 'tv');
     const posterA = makePosterTexture('modern-poster-a', 0);
     const posterB = makePosterTexture('modern-poster-b', 2);
+    const dusk = makeWindowTexture('modern-window');
     return {
       materials: {
-        ...buildShellMaterials(theme, floor, wall, ceiling, { floorRoughness: 0.55 }),
+        ...buildShellMaterials(theme, floor, wall, ceiling, { floorRoughness: 0.5 }),
         tv: new THREE.MeshBasicMaterial({ map: tv }),
         posterA: new THREE.MeshStandardMaterial({ map: posterA, roughness: 0.85 }),
         posterB: new THREE.MeshStandardMaterial({ map: posterB, roughness: 0.85 }),
+        window: new THREE.MeshBasicMaterial({ map: dusk, toneMapped: false }),
       },
-      textures: [floor, wall, ceiling, tv, posterA, posterB],
+      textures: [floor, wall, ceiling, tv, posterA, posterB, dusk],
     };
   });
 
@@ -86,8 +92,15 @@ export function ModernRoom({ theme }: { theme: EnvironmentTheme }) {
       <CueRack at={[hl - 0.28, -3.3]} rotationY={EAST} color="#8a6a4a" />
       <Plant at={[hl - 0.6, -hw + 0.6]} scale={0.9} />
 
-      {/* 南墙 */}
-      <WallPanel at={[0, hw - 0.03]} y={1.75} rotationY={SOUTH} w={1.6} h={0.8} material={res.materials.posterA} frameColor="#f5f5f5" />
+      {/* 南墙：落地窗（暮色）与装饰画 */}
+      <Window at={[0, hw - 0.04]} y={1.55} rotationY={SOUTH} w={2.6} h={1.9} material={res.materials.window} />
+      <WallPanel at={[-3.4, hw - 0.03]} y={1.75} rotationY={SOUTH} w={1.3} h={0.8} material={res.materials.posterA} frameColor="#f5f5f5" />
+      <WallPanel at={[3.4, hw - 0.03]} y={1.75} rotationY={SOUTH} w={1.3} h={0.8} material={res.materials.posterB} frameColor="#f5f5f5" />
+      {/* 窗外的冷色天光在地板上的反射 */}
+      <LightWash at={[0, 0.012, hw - 1.5]} facing="floor" w={4.6} h={3.2} color="#8fa8d8" opacity={0.14} />
+
+      {/* 落地灯（西侧会客区旁） */}
+      <FloorLamp at={[-hl + 0.34, 0.1]} rotationY={WEST} />
 
       {/* 吊顶线性灯带（贴顶，永远在相机上方） */}
       <LinearLight at={[0, -1.2]} y={lightY} length={3.2} />

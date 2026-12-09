@@ -328,3 +328,64 @@ export function makeScreenTexture(name: string, kind: 'tv' | 'scoreboard'): THRE
   }
   return finish(canvas, name);
 }
+
+/**
+ * 窗外暮色：天空渐变 + 远处城市天际线剪影 + 零星暖色窗灯。
+ * 作为自发光贴图使用（窗本身不参与光照计算），给室内带来一点冷色的环境对比。
+ */
+export function makeWindowTexture(name: string): THREE.CanvasTexture {
+  const W = 512;
+  const H = 512;
+  const [canvas, ctx] = makeCanvas(W, H);
+  const rnd = lcg(5521);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#16233f');
+  sky.addColorStop(0.45, '#2b4470');
+  sky.addColorStop(0.72, '#6d6a8c');
+  sky.addColorStop(0.86, '#c98a6a');
+  sky.addColorStop(1, '#e0a878');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // 薄云
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * W;
+    const y = H * (0.15 + rnd() * 0.55);
+    const w = 60 + rnd() * 160;
+    const h = 6 + rnd() * 14;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, w / 2);
+    g.addColorStop(0, 'rgba(255, 226, 205, 0.10)');
+    g.addColorStop(1, 'rgba(255, 226, 205, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - w / 2, y - h, w, h * 2);
+  }
+
+  // 天际线：两层由远及近的楼体剪影
+  const layers = [
+    { base: H * 0.62, color: '#27324c', minH: 30, maxH: 120, minW: 22, maxW: 60 },
+    { base: H * 0.72, color: '#141b2c', minH: 50, maxH: 170, minW: 28, maxW: 74 },
+  ];
+  for (const layer of layers) {
+    let x = -10;
+    while (x < W) {
+      const w = layer.minW + rnd() * (layer.maxW - layer.minW);
+      const h = layer.minH + rnd() * (layer.maxH - layer.minH);
+      ctx.fillStyle = layer.color;
+      ctx.fillRect(x, layer.base + (H - layer.base) - h, w, h + 40);
+      // 零星亮着的窗
+      for (let k = 0; k < 10; k++) {
+        if (rnd() > 0.28) continue;
+        ctx.fillStyle = rnd() > 0.5 ? 'rgba(255, 214, 150, 0.75)' : 'rgba(190, 215, 255, 0.55)';
+        ctx.fillRect(x + 4 + rnd() * (w - 10), layer.base + (H - layer.base) - h + 6 + rnd() * (h - 16), 3, 4);
+      }
+      x += w + rnd() * 6;
+    }
+  }
+  // 地面雾气，压住天际线底部
+  const haze = ctx.createLinearGradient(0, H * 0.72, 0, H);
+  haze.addColorStop(0, 'rgba(20, 26, 40, 0)');
+  haze.addColorStop(1, 'rgba(12, 16, 26, 0.85)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, H * 0.72, W, H * 0.28);
+  return finish(canvas, name);
+}

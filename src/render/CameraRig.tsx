@@ -17,6 +17,12 @@ interface Props {
 }
 
 /**
+ * 调试用：直接指定相机轨道参数（仅在 ?debug 下由调试钩子写入，用于自动化截图核验）。
+ * 不参与任何业务逻辑，缺省字段保持相机自身的值。
+ */
+export const cameraOverride: Partial<{ azimuth: number; elevation: number; distance: number; tx: number; tz: number }> = {};
+
+/**
  * 相机可操作的条件：瞄准阶段或球滚动期间（观察模式），且没有出杆动画。
  * 出杆动画期间（准备/后拉/前送/击球/跟进）相机保持不动；
  * 出杆动画结束后自动进入观察模式，球滚动期间可自由平移 / 旋转 / 缩放看球局。
@@ -189,13 +195,14 @@ export function CameraRig({ match, mode, observing, bounds }: Props) {
       pos.set(cue.x - dx * 0.85, R + 0.34, -(cue.y - dy * 0.85));
       look.set(cue.x + dx * 0.7, R * 0.9, -(cue.y + dy * 0.7));
     } else {
-      const { azimuth, elevation, distance, tx, tz } = orbit.current;
+      // 调试覆盖只影响调试截图，不参与任何业务逻辑；缺省字段保持相机自身的值
+      const { azimuth, elevation, distance, tx, tz } = { ...orbit.current, ...cameraOverride };
       pos.set(
         tx + Math.cos(elevation) * Math.sin(azimuth) * distance,
         Math.sin(elevation) * distance,
         tz + Math.cos(elevation) * Math.cos(azimuth) * distance,
       );
-      look.set(tx, 0, tz + width * 0.16);
+      look.set(tx, 0, tz + (cameraOverride.tz === undefined ? width * 0.16 : 0));
     }
 
     // 相机始终留在房间内部：不会穿墙，也不会被靠墙的家具挡住球桌

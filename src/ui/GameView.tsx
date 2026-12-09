@@ -47,6 +47,8 @@ export function GameView() {
   return (
     <div className="relative h-full w-full">
       <Scene match={match} />
+      {/* 画面暗角：把视线收向球桌，营造电影感（纯 CSS，不影响 3D 渲染与物理） */}
+      <div className="vignette pointer-events-none absolute inset-0" />
       <Hud match={match} />
     </div>
   );

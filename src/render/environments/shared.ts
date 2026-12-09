@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /**
  * 几何体与无贴图材质的模块级缓存。
@@ -51,6 +52,35 @@ export function planeGeo(w: number, h: number): THREE.BufferGeometry {
   let g = geoCache.get(key);
   if (!g) {
     g = new THREE.PlaneGeometry(w, h);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+/**
+ * 圆角长方体：沙发坐垫、扶手、柜体等软装家具用。
+ * 直角盒子是「低多边形 / 塑料感」的主要来源，圆角 + 高光过渡才像真实家具。
+ */
+export function roundedBoxGeo(w: number, h: number, d: number, radius = 0.04, segments = 3): THREE.BufferGeometry {
+  const r = Math.min(radius, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
+  const key = `rbox:${w}:${h}:${d}:${r}:${segments}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new RoundedBoxGeometry(w, h, d, segments, r);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+/** 叶片：压扁的椭球（绿植用） */
+export function leafGeo(length: number, width: number): THREE.BufferGeometry {
+  const key = `leaf:${length}:${width}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new THREE.SphereGeometry(0.5, 10, 8);
+    g.scale(width, 0.012, length);
+    // 叶柄端落在原点，叶尖朝 +z
+    g.translate(0, 0, length * 0.5);
     geoCache.set(key, g);
   }
   return g;

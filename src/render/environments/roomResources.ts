@@ -10,6 +10,7 @@ import {
   makeScreenTexture,
   makeWoodFloorTexture,
   makeWoodPanelTexture,
+  makeWindowTexture,
 } from './textures';
 import type { EnvironmentTheme } from './types';
 
@@ -73,4 +74,5 @@ export {
   makeScreenTexture,
   makeWoodFloorTexture,
   makeWoodPanelTexture,
+  makeWindowTexture,
 };

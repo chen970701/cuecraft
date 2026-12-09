@@ -8,3 +8,13 @@ body,
   overflow: hidden;
   user-select: none;
 }
+
+/* 画面暗角：中心保持通透，四角轻微压暗，把视线收向球桌 */
+.vignette {
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    rgba(0, 0, 0, 0) 52%,
+    rgba(0, 0, 0, 0.2) 80%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+}
