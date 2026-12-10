@@ -105,8 +105,8 @@ test.describe('移动端界面与触摸交互', () => {
     expect(errors, `页面错误：${errors.join(' | ')}`).toEqual([]);
   });
 
-  test('双指捏合缩放与旋转有效，且不改动瞄准方向', async ({ page }) => {
-    test.setTimeout(180_000);
+  test('观察模式：单指旋转 / 双指平移 / 捏合缩放彼此独立，且不改动瞄准方向', async ({ page }) => {
+    test.setTimeout(300_000);
     const { box, errors } = await startMobile(page);
     await page.getByTestId('mobile-observe').click();
     await expect.poll(() => state(page).then((s) => s.observing)).toBe(true);
@@ -114,7 +114,21 @@ test.describe('移动端界面与触摸交互', () => {
     const cx = box.x + box.width * 0.5;
     const cy = box.y + box.height * 0.5;
     const before = await state(page);
-    // 两指从相距 70px 拉到 200px：视距应变近
+
+    // 1) 单指拖动 = 旋转：只有方位角变化，视距与平移中心保持不动
+    await touchGesture(page, [
+      [{ x: cx, y: cy }],
+      [{ x: cx + 30, y: cy }],
+      [{ x: cx + 60, y: cy }],
+      [{ x: cx + 90, y: cy }],
+    ]);
+    const rotated = await state(page);
+    expect(Math.abs(rotated.camera.azimuth - before.camera.azimuth)).toBeGreaterThan(0.05);
+    expect(rotated.camera.distance).toBeCloseTo(before.camera.distance, 6);
+    expect(rotated.camera.tx).toBeCloseTo(before.camera.tx, 6);
+    expect(rotated.camera.tz).toBeCloseTo(before.camera.tz, 6);
+
+    // 2) 双指捏合 = 纯缩放：视距变近，方位角不被带着转
     await touchGesture(
       page,
       [
@@ -133,11 +147,38 @@ test.describe('移动端界面与触摸交互', () => {
       ],
       120,
     );
-    await expect
-      .poll(() => state(page).then((s) => s.camera.distance), { timeout: 30_000 })
-      .toBeLessThan(before.camera.distance - 0.05);
-    // 观察模式下瞄准角不受手势影响
-    expect((await state(page)).aim).toBeCloseTo(before.aim, 9);
+    const zoomed = await state(page);
+    expect(zoomed.camera.distance).toBeLessThan(rotated.camera.distance - 0.05);
+    expect(zoomed.camera.azimuth).toBeCloseTo(rotated.camera.azimuth, 6);
+
+    // 3) 双指整体移动 = 平移：间距保持 80px，只有中心下移
+    await touchGesture(
+      page,
+      [
+        [
+          { x: cx - 40, y: cy - 40 },
+          { x: cx + 40, y: cy - 40 },
+        ],
+        [
+          { x: cx - 40, y: cy },
+          { x: cx + 40, y: cy },
+        ],
+        [
+          { x: cx - 40, y: cy + 40 },
+          { x: cx + 40, y: cy + 40 },
+        ],
+      ],
+      120,
+    );
+    const panned = await state(page);
+    expect(
+      Math.abs(panned.camera.tx - zoomed.camera.tx) + Math.abs(panned.camera.tz - zoomed.camera.tz),
+    ).toBeGreaterThan(0.01);
+    expect(panned.camera.azimuth).toBeCloseTo(zoomed.camera.azimuth, 6);
+    expect(panned.camera.distance).toBeCloseTo(zoomed.camera.distance, 6);
+
+    // 观察模式下瞄准角不受任何手势影响
+    expect(panned.aim).toBeCloseTo(before.aim, 9);
     expect(errors, `页面错误：${errors.join(' | ')}`).toEqual([]);
   });
 

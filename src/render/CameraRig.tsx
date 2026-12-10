@@ -98,9 +98,10 @@ export function CameraRig({ match, mode, observing, bounds, mobile = false }: Pr
     let drag: 'rotate' | 'pan' | null = null;
     let lastX = 0;
     let lastY = 0;
-    // 触摸：记录按下的手指；两指时进入捏合 / 旋转 / 平移手势
+    // 触摸：记录按下的手指；两指时进入「缩放 + 平移」手势
     const touches = new Map<number, { x: number; y: number }>();
-    let pinch: { dist: number; angle: number; cx: number; cy: number } | null = null;
+    // 只记录距离与中心：旋转交给单指，双指不再参与旋转，三个自由度彼此独立
+    let pinch: { dist: number; cx: number; cy: number } | null = null;
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
     const hit = new THREE.Vector3();
@@ -118,7 +119,6 @@ export function CameraRig({ match, mode, observing, bounds, mobile = false }: Pr
       const [a, b] = pair;
       return {
         dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
-        angle: Math.atan2(b.y - a.y, b.x - a.x),
         cx: (a.x + b.x) / 2,
         cy: (a.y + b.y) / 2,
       };
@@ -150,15 +150,24 @@ export function CameraRig({ match, mode, observing, bounds, mobile = false }: Pr
           e.preventDefault();
           return;
         }
-      }
-      if (!canOperate(match)) return;
-      if (e.button === 2 || e.button === 1) {
-        drag = 'rotate';
-      } else if (e.button === 0 && observing) {
-        drag = 'pan';
+        if (!canOperate(match)) return;
+        if (observing) {
+          // 观察模式：单指拖动只做旋转。平移交给双指，缩放交给捏合，互不干扰。
+          drag = 'rotate';
+        } else {
+          // 瞄准阶段单指留给台面做瞄准 / 放球，不接管相机
+          return;
+        }
       } else {
-        // 触屏单指在非观察模式下留给台面做瞄准 / 放球，不接管相机
-        return;
+        // 桌面鼠标行为保持不变：右键/中键旋转，观察模式下左键平移
+        if (!canOperate(match)) return;
+        if (e.button === 2 || e.button === 1) {
+          drag = 'rotate';
+        } else if (e.button === 0 && observing) {
+          drag = 'pan';
+        } else {
+          return;
+        }
       }
       lastX = e.clientX;
       lastY = e.clientY;
@@ -173,33 +182,15 @@ export function CameraRig({ match, mode, observing, bounds, mobile = false }: Pr
           const next = pinchState();
           if (!next) return;
           const o = orbit.current;
-          // 捏合缩放：两指拉开 → 视距缩短；靠拢 → 视距拉远
-          const oldDist = o.distance;
-          const newDist = Math.min(8, Math.max(0.4, oldDist * (pinch.dist / next.dist)));
-          if (newDist !== oldDist) {
-            if (mode === 'overview' && observing) {
-              const rect = el.getBoundingClientRect();
-              ndc.set(
-                ((next.cx - rect.left) / rect.width) * 2 - 1,
-                -((next.cy - rect.top) / rect.height) * 2 + 1,
-              );
-              raycaster.setFromCamera(ndc, camera);
-              if (raycaster.ray.intersectPlane(tablePlane, hit)) {
-                const k = newDist / oldDist;
-                o.tx = hit.x + (o.tx - hit.x) * k;
-                o.tz = hit.z + (o.tz + lookOffset - hit.z) * k - lookOffset;
-              }
-            }
-            o.distance = newDist;
+          // 捏合只缩放：两指拉开 → 视距缩短；靠拢 → 视距拉远。
+          // 不再做「以指尖为锚点」的补偿——两指中心同时移动时它会再叠加一次平移，
+          // 和下面的 applyPan 重复，这正是之前「很难停在想要的位置」的原因。
+          // 1.5% 死区：纯平移时手指间距的细微抖动不会被误判成缩放。
+          const ratio = pinch.dist / next.dist;
+          if (Math.abs(ratio - 1) > 0.015) {
+            o.distance = Math.min(8, Math.max(0.4, o.distance * ratio));
           }
-          // 双指旋转：手指连线转多少，台面就反向转多少
-          if (mode === 'overview') {
-            let da = next.angle - pinch.angle;
-            if (da > Math.PI) da -= 2 * Math.PI;
-            if (da < -Math.PI) da += 2 * Math.PI;
-            o.azimuth -= da;
-          }
-          // 双指整体拖动 = 平移（观察模式下更直观）
+          // 双指中心移动 = 平移；中心不动时这一项为 0，与缩放完全正交
           applyPan(next.cx - pinch.cx, next.cy - pinch.cy);
           pinch = next;
           liveRefs.touchGestureUntil = performance.now() + 350;

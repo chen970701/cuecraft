@@ -147,7 +147,7 @@ export function MobileHud({ match }: { match: Match }) {
         <div className="mt-1.5 flex flex-col items-stretch gap-1.5">
           {observing && (
             <div className="pointer-events-auto rounded-lg bg-sky-700/90 px-3 py-1.5 text-center text-[11px] text-white">
-              观察模式：单指拖动平移 · 双指捏合缩放 / 旋转 · 点「返回瞄准」继续
+              观察模式：单指拖动旋转 · 双指拖动平移 · 双指捏合缩放 · 点「返回瞄准」继续
             </div>
           )}
           {aimLocked && !observing && !placing && (
